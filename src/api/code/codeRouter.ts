@@ -47,6 +47,13 @@ const CodeWithConsultationSchema = CodeSchema.extend({
 const CodeResponseSchema = CodeSchema.omit({ _id: true }).extend({
   consultationId: z.string().optional(),
 });
+const CodeAvailabilitySchema = z.object({
+  hasActiveConsultation: z.boolean(),
+  hasAnyConsultations: z.boolean(),
+  nextConsultationDate: z.string().nullable(),
+  nextAccessWindowStart: z.string().nullable(),
+  notificationsAvailable: z.boolean(),
+});
 
 // Register the Code schema
 codeRegistry.register("Code", CodeSchema);
@@ -343,6 +350,28 @@ codeRegistry.registerPath({
   ]),
 });
 formAccessCodeRouter.get("/validate/:code", validateRequest(ExternalCodeSchema), codeController.validateCode);
+
+codeRegistry.registerPath({
+  method: "get",
+  path: "/form-access-code/availability/{code}",
+  tags: ["Code"],
+  operationId: "getCodeAvailability",
+  summary: "Get code availability details",
+  description:
+    "Provides consultation availability details for unauthenticated patient flow when a code is valid but no consultation is currently active.",
+  request: { params: ExternalCodeSchema.shape.params },
+  responses: createApiResponses([
+    { schema: CodeAvailabilitySchema, description: "Code availability retrieved successfully", statusCode: 200 },
+    { schema: z.object({ message: z.string() }), description: "Code not found", statusCode: 404 },
+    { schema: z.object({ message: z.string() }), description: "Code invalid", statusCode: 400 },
+    { schema: z.object({ message: z.string() }), description: "Code archived", statusCode: 403 },
+  ]),
+});
+formAccessCodeRouter.get(
+  "/availability/:code",
+  validateRequest(ExternalCodeSchema),
+  codeController.getCodeAvailability.bind(codeController),
+);
 
 // Route to get a code by code
 codeRegistry.registerPath({
