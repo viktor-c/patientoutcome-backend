@@ -146,7 +146,7 @@ async function getCodeAvailabilitySnapshot(codeDocument: Code): Promise<CodeAvai
           ? nextConsultationDateRaw.toISOString()
           : null,
     nextAccessWindowStart: nextConsultation?.accessWindow?.activeFrom ?? null,
-    notificationsAvailable: Boolean(codeDocument.patientCaseId),
+    notificationsAvailable: Boolean(codeDocument.patientCaseId) || consultations.length > 0,
   };
 }
 
