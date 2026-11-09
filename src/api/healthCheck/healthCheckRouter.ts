@@ -13,11 +13,28 @@ import { createApiResponses } from "@/api-docs/openAPIResponseBuilders";
 import { ServiceResponse } from "@/common/models/serviceResponse";
 import { handleServiceResponse } from "@/common/utils/httpHandlers";
 
-import { app } from "@/server";
+import { app, logger } from "@/server";
 
 export const healthCheckRegistry = new OpenAPIRegistry();
 export const healthCheckRouter: Router = express.Router();
 const backendStartedAt = new Date().toISOString();
+
+function nonPlaceholder(value: string | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toLowerCase() === "unknown") return null;
+  return trimmed;
+}
+
+function resolveBackendPackageVersion(): string {
+  try {
+    const packageJson = require("../../../package.json") as { version?: string };
+    return nonPlaceholder(packageJson.version) ?? "unknown";
+  } catch (error) {
+    logger.warn({ error }, "healthCheck: failed to resolve backend package version");
+    return "unknown";
+  }
+}
 
 healthCheckRegistry.registerPath({
   method: "get",
@@ -67,6 +84,9 @@ healthCheckRegistry.registerPath({
           buildRef: z.string(),
           builtAt: z.string().nullable(),
           startedAt: z.string(),
+          imageName: z.string().nullable(),
+          imageTag: z.string().nullable(),
+          imageDigest: z.string().nullable(),
         }),
       }),
       description: "Build information returned successfully",
@@ -76,11 +96,20 @@ healthCheckRegistry.registerPath({
 });
 
 healthCheckRouter.get("/build-info", (_req: Request, res: Response) => {
+  const backendPackageVersion = resolveBackendPackageVersion();
+  const appVersion = nonPlaceholder(process.env.BACKEND_APP_VERSION) ?? backendPackageVersion;
+  const imageName = nonPlaceholder(process.env.BACKEND_IMAGE_NAME) ?? null;
+  const imageTag = nonPlaceholder(process.env.BACKEND_IMAGE_TAG);
+  const buildRef = nonPlaceholder(process.env.BACKEND_BUILD_REF) ?? imageTag ?? "unknown";
+
   const serviceResponse = ServiceResponse.success("Build information", {
-    appVersion: process.env.BACKEND_APP_VERSION ?? "unknown",
-    buildRef: process.env.BACKEND_BUILD_REF ?? "unknown",
-    builtAt: process.env.BACKEND_BUILT_AT ?? null,
+    appVersion,
+    buildRef,
+    builtAt: nonPlaceholder(process.env.BACKEND_BUILT_AT),
     startedAt: backendStartedAt,
+    imageName,
+    imageTag,
+    imageDigest: nonPlaceholder(process.env.BACKEND_IMAGE_DIGEST),
   });
   return handleServiceResponse(serviceResponse, res);
 });

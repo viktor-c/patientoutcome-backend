@@ -526,9 +526,18 @@ export async function sendManualNotification(
 
 async function findPatientCaseByAccessToken(caseAccessToken: string): Promise<NotificationCaseRecord | null> {
   const code = await codeModel.findOne({ code: caseAccessToken, archivedOn: { $exists: false } })
-    .select("patientCaseId")
+    .select("patientCaseId consultationId")
     .lean() as { patientCaseId?: { toString(): string } | string } | null;
-  const caseId = toIdString(code?.patientCaseId);
+  let caseId = toIdString(code?.patientCaseId);
+  if (!caseId) {
+    const consultationId = toIdString((code as { consultationId?: unknown } | null)?.consultationId);
+    if (consultationId) {
+      const consultation = await consultationModel.findById(consultationId)
+        .select("patientCaseId")
+        .lean() as { patientCaseId?: { toString(): string } | string } | null;
+      caseId = toIdString(consultation?.patientCaseId);
+    }
+  }
   if (!caseId) {
     return null;
   }
@@ -846,8 +855,14 @@ export async function resolveNotificationScopeFromAccessToken(
       patientCaseId?: { toString(): string } | string;
       consultationId?: { toString(): string } | string;
     } | null;
-  const caseId = toIdString(code?.patientCaseId);
   const consultationId = toIdString(code?.consultationId);
+  let caseId = toIdString(code?.patientCaseId);
+  if (!caseId && consultationId) {
+    const consultation = await consultationModel.findById(consultationId)
+      .select("patientCaseId")
+      .lean() as { patientCaseId?: { toString(): string } | string } | null;
+    caseId = toIdString(consultation?.patientCaseId);
+  }
   if (!caseId) {
     return { patientId: null, caseId: null, consultationId };
   }

@@ -76,6 +76,80 @@ async function resolveActiveConsultationForCode(codeDocument: Code) {
   return activeConsultations[0]?.consultation || null;
 }
 
+type CodeAvailabilitySnapshot = {
+  hasActiveConsultation: boolean;
+  hasAnyConsultations: boolean;
+  nextConsultationDate: string | null;
+  nextAccessWindowStart: string | null;
+  notificationsAvailable: boolean;
+};
+
+async function getCodeAvailabilitySnapshot(codeDocument: Code): Promise<CodeAvailabilitySnapshot> {
+  const now = Date.now();
+
+  const consultations: unknown[] = [];
+  if (codeDocument.consultationId) {
+    const consultation = await consultationRepository.getConsultationById(codeDocument.consultationId.toString());
+    if (consultation) {
+      consultations.push(consultation);
+    }
+  } else if (codeDocument.patientCaseId) {
+    const caseConsultations = await consultationRepository.getAllConsultations(codeDocument.patientCaseId.toString());
+    if (Array.isArray(caseConsultations)) {
+      consultations.push(...caseConsultations);
+    }
+  }
+
+  if (consultations.length === 0) {
+    return {
+      hasActiveConsultation: false,
+      hasAnyConsultations: false,
+      nextConsultationDate: null,
+      nextAccessWindowStart: null,
+      notificationsAvailable: Boolean(codeDocument.patientCaseId),
+    };
+  }
+
+  const withAccessWindow = (
+    await Promise.all(
+      consultations.map(async (consultation) => ({
+        consultation,
+        accessWindow: await buildConsultationAccessWindow(consultation),
+      })),
+    )
+  ).filter((entry) => entry.accessWindow);
+
+  const hasActiveConsultation = withAccessWindow.some((entry) => entry.accessWindow?.isActive);
+  const nextConsultation = withAccessWindow
+    .filter((entry) => {
+      const activeFrom = entry.accessWindow?.activeFrom ? new Date(entry.accessWindow.activeFrom).getTime() : NaN;
+      return Number.isFinite(activeFrom) && activeFrom > now;
+    })
+    .sort((left, right) => {
+      const leftTime = new Date(left.accessWindow?.activeFrom || 0).getTime();
+      const rightTime = new Date(right.accessWindow?.activeFrom || 0).getTime();
+      return leftTime - rightTime;
+    })[0];
+
+  const nextConsultationDateRaw =
+    nextConsultation?.consultation && typeof nextConsultation.consultation === "object"
+      ? (nextConsultation.consultation as Record<string, unknown>).dateAndTime
+      : null;
+
+  return {
+    hasActiveConsultation,
+    hasAnyConsultations: true,
+    nextConsultationDate:
+      typeof nextConsultationDateRaw === "string"
+        ? nextConsultationDateRaw
+        : nextConsultationDateRaw instanceof Date
+          ? nextConsultationDateRaw.toISOString()
+          : null,
+    nextAccessWindowStart: nextConsultation?.accessWindow?.activeFrom ?? null,
+    notificationsAvailable: Boolean(codeDocument.patientCaseId) || consultations.length > 0,
+  };
+}
+
 class CodeService {
   private codeRepository: CodeRepository;
   constructor(repository: CodeRepository = new CodeRepository()) {
@@ -413,6 +487,36 @@ class CodeService {
       return ServiceResponse.failure(
         "An error occurred while checking the external code.",
         false,
+        StatusCodes.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  async getCodeAvailability(code: string): Promise<ServiceResponse<CodeAvailabilitySnapshot | null>> {
+    try {
+      const codeDocument = await this.codeRepository.findByCode(code);
+      if (!codeDocument) {
+        return ServiceResponse.failure("Code not found", null, StatusCodes.NOT_FOUND);
+      }
+
+      if (codeDocument.archivedOn) {
+        return ServiceResponse.failure("Code has been archived and is no longer valid", null, StatusCodes.FORBIDDEN);
+      }
+
+      if (!codeDocument.activatedOn) {
+        return ServiceResponse.failure("Code is not active", null, StatusCodes.BAD_REQUEST);
+      }
+
+      if (isCodeExpired(codeDocument)) {
+        return ServiceResponse.failure("Code is expired", null, StatusCodes.BAD_REQUEST);
+      }
+
+      const availability = await getCodeAvailabilitySnapshot(codeDocument);
+      return ServiceResponse.success("Code availability retrieved successfully", availability);
+    } catch (error) {
+      return ServiceResponse.failure(
+        "An error occurred while checking the code availability.",
+        null,
         StatusCodes.INTERNAL_SERVER_ERROR,
       );
     }

@@ -178,6 +178,20 @@ class CodeController {
   }
 
   /**
+   * Get consultation availability details for a form access code
+   * @route GET /form-access-code/availability/:code
+   * @param {Request} req - Express request with code string in params
+   * @param {Response} res - Express response object
+   * @returns {Promise<Response>} ServiceResponse with availability details
+   * @description Provides non-sensitive availability info for patient flow messaging
+   */
+  async getCodeAvailability(req: Request, res: Response): Promise<Response> {
+    const { code } = req.params;
+    const serviceResponse = await codeService.getCodeAvailability(code);
+    return handleServiceResponse(serviceResponse, res);
+  }
+
+  /**
    * Archive a form access code
    * @route PUT /form-access-code/:code/archive
    * @param {Request} req - Express request with code in params

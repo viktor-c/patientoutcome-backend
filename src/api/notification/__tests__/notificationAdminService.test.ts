@@ -33,7 +33,10 @@ const {
 vi.mock("@/api/consultation/consultationModel", () => ({
   consultationModel: {
     find: vi.fn(() => ({ lean: mockConsultationFindLean })),
-    findById: vi.fn(() => ({ lean: mockConsultationFindByIdLean })),
+    findById: vi.fn(() => ({
+      select: vi.fn(() => ({ lean: mockConsultationFindByIdLean })),
+      lean: mockConsultationFindByIdLean,
+    })),
     updateOne: mockConsultationUpdateOne,
   },
 }));
@@ -76,6 +79,7 @@ import {
   clearPatientNotificationContact,
   confirmPatientNotificationContactByToken,
   getNotificationAdminStatus,
+  resolveNotificationScopeFromAccessToken,
   resendPatientNotificationConfirmationByCaseId,
   renewPatientNotificationConfirmationByToken,
   sendManualNotification,
@@ -285,6 +289,35 @@ describe("notificationAdminService", () => {
     }));
   });
 
+  it("stores patient email reminder preferences for consultation-only access tokens", async () => {
+    mockCodeFindOneLean.mockResolvedValueOnce({ consultationId: "consult-1" });
+    mockConsultationFindByIdLean.mockResolvedValueOnce({ patientCaseId: "case-1" });
+    mockCaseFindByIdLean.mockResolvedValueOnce({
+      _id: "case-1",
+      patient: "patient-1",
+      notificationContact: {},
+    });
+
+    const saved = await upsertPatientNotificationContact("CONSULT01", {
+      email: "patient@example.com",
+      futureConsultationReminders: true,
+      locale: "en-US",
+    });
+
+    expect(saved.confirmationPending).toBe(true);
+    expect(mockCaseUpdateOne).toHaveBeenCalledWith(
+      { _id: "case-1" },
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          notificationContact: expect.objectContaining({
+            pendingEmail: "patient@example.com",
+          }),
+        }),
+      }),
+    );
+    expect(mockSendPatientEmailConfirmation).toHaveBeenCalledOnce();
+  });
+
   it("confirms a pending patient notification contact when the confirmation token is valid", async () => {
     mockCaseFindOneLean.mockResolvedValueOnce({
       _id: "case-1",
@@ -441,5 +474,22 @@ describe("notificationAdminService", () => {
       patientEmail: "patient@example.com",
       unsubscribeToken: "unsubscribe-token",
     }));
+  });
+
+  it("resolves notification scope from consultation-only access tokens", async () => {
+    mockCodeFindOneLean.mockResolvedValueOnce({ consultationId: "consult-1" });
+    mockConsultationFindByIdLean.mockResolvedValueOnce({ patientCaseId: "case-1" });
+    mockCaseFindByIdLean.mockResolvedValueOnce({
+      _id: "case-1",
+      patient: "patient-1",
+    });
+
+    const scope = await resolveNotificationScopeFromAccessToken("CONSULT01");
+
+    expect(scope).toEqual({
+      patientId: "patient-1",
+      caseId: "case-1",
+      consultationId: "consult-1",
+    });
   });
 });
