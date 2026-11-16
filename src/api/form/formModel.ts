@@ -69,6 +69,16 @@ const PatientFormDataNestedSchema = new mongoose.Schema(
       required: false,
       default: null,
     },
+    timeTracking: {
+      type: mongoose.Schema.Types.Mixed,
+      required: false,
+      default: null,
+    },
+    formFillTimeData: {
+      type: mongoose.Schema.Types.Mixed,
+      required: false,
+      default: null,
+    },
     comments: {
       type: [
         {

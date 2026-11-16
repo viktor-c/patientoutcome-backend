@@ -101,6 +101,22 @@ export interface FormAnswerComment {
  *  - this has the advantage of having a single source of truth. Each form has different subscales,
  *    so the management is secured by the plugins on the frontend.
  */
+export const FormTimingEventSchema = z.object({
+  openedAt: z.coerce.date().nullable().optional(),
+  answeredAt: z.coerce.date().nullable().optional(),
+  savedAt: z.coerce.date().nullable().optional(),
+  activeDurationMs: z.number().nonnegative().int().optional(),
+}).passthrough();
+
+export const FormTimingDataSchema = z.object({
+  introduction: FormTimingEventSchema.optional(),
+  questions: z.record(z.string(), FormTimingEventSchema).optional(),
+  form: FormTimingEventSchema.optional(),
+  activeDurationMs: z.number().nonnegative().int().optional(),
+  startedAt: z.coerce.date().nullable().optional(),
+  completedAt: z.coerce.date().nullable().optional(),
+}).passthrough();
+
 export const PatientFormDataSchema = z.object({
   rawFormData: FormQuestionsSchema,
   subscales: z.record(z.string(), SubscaleScoreSchema.nullable()).optional(),
@@ -109,7 +125,25 @@ export const PatientFormDataSchema = z.object({
   completedAt: z.coerce.date().nullable(),
   beginFill: z.coerce.date().nullable(),
   comments: z.array(FormAnswerCommentSchema).optional(),
+  formFillTimeData: FormTimingDataSchema.optional(),
+  timeTracking: FormTimingDataSchema.optional(),
 });
+
+export interface FormTimingEvent {
+  openedAt?: Date | string | null;
+  answeredAt?: Date | string | null;
+  savedAt?: Date | string | null;
+  activeDurationMs?: number | null;
+}
+
+export interface FormTimingData {
+  introduction?: FormTimingEvent;
+  questions?: Record<string, FormTimingEvent>;
+  form?: FormTimingEvent;
+  activeDurationMs?: number | null;
+  startedAt?: Date | string | null;
+  completedAt?: Date | string | null;
+}
 
 export interface PatientFormData {
   rawFormData: FormQuestions;
@@ -121,6 +155,8 @@ export interface PatientFormData {
   completedAt: Date | null;
   beginFill: Date | null;
   comments?: FormAnswerComment[];
+  formFillTimeData?: FormTimingData;
+  timeTracking?: FormTimingData;
 }
 
 // Access level enum - determines who can fill out the form
