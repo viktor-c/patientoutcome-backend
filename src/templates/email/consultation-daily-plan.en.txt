@@ -1,0 +1,7 @@
+Your plan for today
+
+The following appointments or questionnaires concern you today:
+{{planText}}
+
+If you no longer want reminder emails, you can unsubscribe here:
+{{unsubscribeUrl}}

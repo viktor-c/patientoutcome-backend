@@ -4,7 +4,17 @@
 export type NotificationEventType =
   | "form_completed"
   | "consultation_window_opened"
-  | "consultation_day_reminder";
+  | "consultation_day_reminder"
+  | "consultation_daily_plan";
+
+export interface DailyPlanItem {
+  consultationId: string;
+  caseId: string;
+  dateAndTime?: Date;
+  windowClosesAt?: Date;
+  kind: "window_opened" | "consultation_today";
+  accessToken?: string | null;
+}
 
 /**
  * Notification delivery channels.
@@ -28,6 +38,8 @@ export interface NotificationEvent {
   formTemplateName?: string;
   /** When the consultation access window closes (for reminder emails). */
   windowClosesAt?: Date;
+  /** Aggregated appointments and questionnaire access windows for the day. */
+  planItems?: DailyPlanItem[];
 
   /** Preferred locale for email templates ("en" | "de"). Defaults to "de". */
   locale?: "en" | "de";

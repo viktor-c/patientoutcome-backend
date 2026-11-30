@@ -386,7 +386,9 @@ class NotificationService {
       const templateName =
         event.type === "consultation_window_opened"
           ? "consultation-window-opened"
-          : "consultation-day-reminder";
+          : event.type === "consultation_daily_plan"
+            ? "consultation-daily-plan"
+            : "consultation-day-reminder";
 
       const codeUrl = caseAccessToken
         ? `${notificationEnv.FRONTEND_URL.replace(/\/$/, "")}/flow/${encodeURIComponent(caseAccessToken)}`
@@ -404,6 +406,28 @@ class NotificationService {
         codeUrl,
         closingDate,
         unsubscribeUrl,
+        planHtml: event.planItems?.map((item) => {
+          const time = item.dateAndTime
+            ? item.dateAndTime.toLocaleTimeString(locale === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" })
+            : "";
+          const link = item.accessToken
+            ? `${notificationEnv.FRONTEND_URL.replace(/\/$/, "")}/flow/${encodeURIComponent(item.accessToken)}`
+            : codeUrl;
+          return `<li>${item.kind === "consultation_today"
+            ? (locale === "de" ? "Heute" : "Today")
+            : (locale === "de" ? "Fragebogen verfügbar" : "Questionnaire available")}${time ? `, ${time}` : ""}: <a href="${this.escapeHtml(link)}">${locale === "de" ? "Zum Fragebogen" : "Open questionnaire"}</a></li>`;
+        }).join("") ?? "",
+        planText: event.planItems?.map((item) => {
+          const time = item.dateAndTime
+            ? item.dateAndTime.toLocaleTimeString(locale === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" })
+            : "";
+          const link = item.accessToken
+            ? `${notificationEnv.FRONTEND_URL.replace(/\/$/, "")}/flow/${encodeURIComponent(item.accessToken)}`
+            : codeUrl;
+          return `- ${item.kind === "consultation_today"
+            ? (locale === "de" ? "Heute" : "Today")
+            : (locale === "de" ? "Fragebogen verfügbar" : "Questionnaire available")}${time ? `, ${time}` : ""}: ${link}`;
+        }).join("\n") ?? "",
       });
 
       await this.getTransporter().sendMail({
@@ -443,10 +467,16 @@ class NotificationService {
 
   private buildPatientPushPayload(event: NotificationEvent): string {
     const deepLinkUrl = `${notificationEnv.FRONTEND_URL.replace(/\/$/, "")}/flow`;
+    const isDailyPlan = event.type === "consultation_daily_plan";
     const isOpening = event.type === "consultation_window_opened";
+    const planItemCount = event.planItems?.length ?? 0;
     return JSON.stringify({
-      title: isOpening ? "Fragebogen verfugbar" : "Termin heute",
-      body: isOpening
+      title: isDailyPlan
+        ? "Ihr Plan für heute"
+        : isOpening ? "Fragebogen verfugbar" : "Termin heute",
+      body: isDailyPlan
+        ? `Heute gibt es ${planItemCount} Termin- oder Fragebogenhinweis${planItemCount === 1 ? "" : "e"}.`
+        : isOpening
         ? "Sie können jetzt Ihren Fragebogen ausfüllen."
         : "Ihr Termin ist heute. Offnen Sie den Link und fullen Sie Ihren Fragebogen aus.",
       url: deepLinkUrl,

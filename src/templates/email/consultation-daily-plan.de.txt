@@ -1,0 +1,7 @@
+Ihr Plan für heute
+
+Die folgenden Termine oder Fragebögen betreffen Sie heute:
+{{planText}}
+
+Wenn Sie keine Erinnerungs-E-Mails mehr erhalten möchten, können Sie sich hier abmelden:
+{{unsubscribeUrl}}

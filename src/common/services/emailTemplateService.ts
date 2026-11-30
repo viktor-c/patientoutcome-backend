@@ -99,6 +99,10 @@ class EmailTemplateService {
         en: "Reminder: your consultation is today - Patient Outcome",
         de: "Erinnerung: Ihr Termin ist heute - Patient Outcome",
       },
+      "consultation-daily-plan": {
+        en: "Your plan for today - Patient Outcome",
+        de: "Ihr Plan für heute - Patient Outcome",
+      },
       "notification-email-confirmation": {
         en: "Confirm your reminder emails - Patient Outcome",
         de: "Bestätigen Sie Ihre Erinnerungs-E-Mails - Patient Outcome",
