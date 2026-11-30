@@ -1,5 +1,5 @@
 import { StatusCodes } from "http-status-codes";
-import { addDays } from "date-fns";
+import { addDays, addMonths } from "date-fns";
 import request from "supertest";
 import { beforeAll, describe, expect, it, beforeEach, afterEach } from "vitest";
 
@@ -150,10 +150,7 @@ describe("Batch User Creation API", () => {
       
       codes.forEach((code) => {
         const expiryTime = code.validUntil.getTime();
-        const now = new Date();
-        const expectedDate = new Date(now);
-        expectedDate.setMonth(expectedDate.getMonth() + 3);
-        const expectedTime = expectedDate.getTime();
+        const expectedTime = addMonths(new Date(), 3).getTime();
         
         // Allow 1 day tolerance for month calculations
         expect(Math.abs(expiryTime - expectedTime)).toBeLessThan(24 * 60 * 60 * 1000);

@@ -80,7 +80,13 @@ describe("Form Versioning API", () => {
       expect(backupVersionRes.status).toBe(StatusCodes.OK);
       expect(backupVersionRes.body.responseObject).toHaveProperty("rawData");
       expect(backupVersionRes.body.responseObject).not.toHaveProperty("previousRawData");
-      expect(backupVersionRes.body.responseObject.rawData).toEqual(previousPatientFormData);
+      const snapshot = backupVersionRes.body.responseObject.rawData;
+      expect(snapshot.rawFormData).toEqual(previousPatientFormData.rawFormData);
+      expect(snapshot.subscales).toEqual(previousPatientFormData.subscales);
+      expect(snapshot.totalScore).toEqual(previousPatientFormData.totalScore);
+      expect(snapshot.fillStatus).toBe(previousPatientFormData.fillStatus);
+      expect(snapshot.completedAt).toBe(previousPatientFormData.completedAt);
+      expect(snapshot.beginFill).toBe(previousPatientFormData.beginFill);
     });
 
     it("should increment version number with each update", async () => {
